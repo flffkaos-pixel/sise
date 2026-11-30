@@ -107,29 +107,51 @@ app.get('/api/quotes', async (req, res) => {
 
 function fetchKrGold() {
   return new Promise((ok) => {
-    const req = https.get('https://koreagoldx.co.kr/api/main', { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36', 'Accept': 'application/json, text/plain, */*', 'Accept-Language': 'ko-KR,ko;q=0.9,en;q=0.8', 'Referer': 'https://koreagoldx.co.kr/', 'Connection': 'keep-alive' }, timeout: 15000 }, (r) => {
+    const req = https.request('https://koreagoldx.co.kr/api/main', {
+      method: 'POST',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept': 'application/json, text/javascript, */*; q=0.01',
+        'Accept-Language': 'ko-KR,ko;q=0.9,en;q=0.8',
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'Content-Length': '0',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Origin': 'https://koreagoldx.co.kr',
+        'Referer': 'https://koreagoldx.co.kr/',
+        'Connection': 'keep-alive'
+      },
+      timeout: 15000
+    }, (r) => {
       let d = '';
       r.on('data', c => d += c);
       r.on('end', () => {
         try {
+          if (r.statusCode < 200 || r.statusCode >= 300) return ok(null);
           const j = JSON.parse(d);
-          const o = j.officialPrice4 || {};
-          ok({ date: j.date || o.date || '', pureBuy: o.s_pure || 0, pureBuyChg: o.turm_s_pure || 0, pureBuyChgPct: o.per_s_pure || 0, pureSell: o.p_pure || 0, pureSellChg: o.turm_p_pure || 0, pureSellChgPct: o.per_p_pure || 0, k18Buy: o.s_18k || 0, k18BuyChg: o.turm_s_18k || 0, k18BuyChgPct: o.per_s_18k || 0, k18Sell: o.p_18k || 0, k18SellChg: o.turm_p_18k || 0, k18SellChgPct: o.per_p_18k || 0, k14Buy: o.s_14k || 0, k14BuyChg: o.turm_s_14k || 0, k14BuyChgPct: o.per_s_14k || 0, k14Sell: o.p_14k || 0, k14SellChg: o.turm_p_14k || 0, k14SellChgPct: o.per_p_14k || 0, silverBuy: o.s_silver || 0, silverBuyChg: o.turm_s_silver || 0, silverBuyChgPct: o.per_s_silver || 0, silverSell: o.p_silver || 0, silverSellChg: o.turm_p_silver || 0, silverSellChgPct: o.per_p_silver || 0 });
+          const o = j.officialPrice4;
+          const num = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+          if (!o || num(o.s_pure) <= 0 || num(o.p_pure) <= 0) return ok(null);
+          ok({ date: j.date || o.date || '', pureBuy: num(o.s_pure), pureBuyChg: num(o.turm_s_pure), pureBuyChgPct: num(o.per_s_pure), pureSell: num(o.p_pure), pureSellChg: num(o.turm_p_pure), pureSellChgPct: num(o.per_p_pure), k18Buy: num(o.s_18k), k18BuyChg: num(o.turm_s_18k), k18BuyChgPct: num(o.per_s_18k), k18Sell: num(o.p_18k), k18SellChg: num(o.turm_p_18k), k18SellChgPct: num(o.per_p_18k), k14Buy: num(o.s_14k), k14BuyChg: num(o.turm_s_14k), k14BuyChgPct: num(o.per_s_14k), k14Sell: num(o.p_14k), k14SellChg: num(o.turm_p_14k), k14SellChgPct: num(o.per_p_14k), silverBuy: num(o.s_silver), silverBuyChg: num(o.turm_s_silver), silverBuyChgPct: num(o.per_s_silver), silverSell: num(o.p_silver), silverSellChg: num(o.turm_p_silver), silverSellChgPct: num(o.per_p_silver) });
         } catch (e) { ok(null); }
       });
     });
     req.on('error', () => ok(null));
     req.on('timeout', () => { req.destroy(); ok(null); });
+    req.end();
   });
 }
 
 let krGoldCache = null, krGoldCacheT = 0;
 app.get('/api/krgold', async (req, res) => {
   if (!krGoldCache || Date.now() - krGoldCacheT > 300000) {
-    krGoldCache = await fetchKrGold();
-    krGoldCacheT = Date.now();
+    const fresh = await fetchKrGold();
+    if (fresh) {
+      krGoldCache = fresh;
+      krGoldCacheT = Date.now();
+    }
   }
-  res.json(krGoldCache || { error: 'fetch failed' });
+  if (!krGoldCache) return res.status(503).json({ error: 'gold price temporarily unavailable' });
+  res.json({ ...krGoldCache, stale: Date.now() - krGoldCacheT > 300000 });
 });
 
 function fetchKrIndexPrevClose() {
