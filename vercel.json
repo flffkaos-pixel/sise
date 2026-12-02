@@ -4,11 +4,16 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 30,
-      "regions": ["icn1"],
-      "includeFiles": "{index.html,detail.html,oil.html,theme.css,js/chart.umd.min.js,privacy.html,terms.html,contact.html,robots.txt,sitemap.xml,ads.txt,llms.txt,favicon.svg,og-image.svg}"
+      "regions": [
+        "icn1"
+      ],
+      "includeFiles": "{index.html,detail.html,oil.html,theme.css,js/chart.umd.min.js,privacy.html,terms.html,contact.html,robots.txt,sitemap.xml,ads.txt,llms.txt,favicon.svg,og-image.svg,about.html,guide.html,modu-sise.html}"
     }
   },
   "routes": [
-    { "src": "/(.*)", "dest": "/api/index.js" }
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.js"
+    }
   ]
 }
